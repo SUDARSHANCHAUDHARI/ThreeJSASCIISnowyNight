@@ -1,0 +1,1068 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Snowy Night</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: full-bleed ASCII street at night; status text top and bottom-left, settings card behind the hamburger bottom-left (full width on phones). Single dark look, same shell as the ASCII forest drive. */
+:root {
+  --bg: #04060e;
+  --hud: #7d8299;
+  --gold: #ffc337;
+  --rec: #ff3b3b;
+  --ink: #e8ebf5;
+  --ink-dim: rgba(232, 235, 245, .58);
+  --card: rgba(8, 10, 20, .78);
+  --edge: rgba(232, 235, 245, .14);
+  --accent: #ff7a3c;
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+[hidden] { display: none !important; }   /* .panel and .nogl set display: grid, which would beat the hidden attribute */
+body { font-family: var(--font-data); color: var(--hud); }
+canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hud { position: fixed; font-size: 12px; line-height: 1.45; pointer-events: none; white-space: pre; }
+#hud-bl { left: 16px; bottom: calc(16px + 44px + 10px + env(safe-area-inset-bottom, 0px)); }
+#hud-tr { right: 12px; top: 10px; color: var(--gold); }
+#hud-tl { left: 12px; top: 10px; color: var(--rec); }
+
+.menu-btn {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.menu-btn:hover { border-color: var(--ink-dim); }
+.menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-btn .bars { position: relative; width: 18px; height: 12px; }
+.menu-btn .bars span {
+  position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px; background: currentColor;
+  transition: transform .2s ease, opacity .2s ease, top .2s ease;
+}
+.menu-btn .bars span:nth-child(1) { top: 0; }
+.menu-btn .bars span:nth-child(2) { top: 5px; }
+.menu-btn .bars span:nth-child(3) { top: 10px; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(2) { opacity: 0; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .menu-btn .bars span { transition: none; } }
+
+.panel {
+  position: fixed; left: 16px; bottom: calc(16px + 44px + 8px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 100px); overflow-y: auto;
+  width: min(320px, calc(100% - 32px));
+  display: grid; gap: 10px; padding: 14px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  font-family: var(--font-display);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.panel h1 { margin: 0; font-size: .95rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.field { display: grid; gap: 4px; }
+.field-label, .row label { font-family: var(--font-data); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim); }
+.row { display: grid; grid-template-columns: 82px 1fr 64px; align-items: center; gap: 8px; }
+.row input[type="range"] { width: 100%; accent-color: var(--accent); min-width: 0; }
+.row output { font-family: var(--font-data); font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.panel input:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.seg button {
+  font: 500 .8rem/1 var(--font-display); color: var(--ink-dim);
+  background: transparent; border: 0; border-radius: 6px; padding: 7px 6px; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { color: var(--bg); background: var(--accent); }
+.note { margin: 0; font-family: var(--font-data); font-size: .66rem; line-height: 1.5; color: var(--ink-dim); }
+
+@media (max-width: 480px) {
+  .panel { width: calc(100% - 32px); gap: 8px; padding: 12px; }
+}
+
+.hint {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: 0; max-width: calc(100% - 92px); text-align: right;
+  font-family: var(--font-data); font-size: .7rem; letter-spacing: .04em; color: var(--ink-dim);
+  pointer-events: none; transition: opacity .6s ease;
+}
+.hint.gone { opacity: 0; }
+
+.nogl {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+  text-align: center; color: var(--ink-dim); font-size: .95rem;
+}
+
+/* visit counter (functions/api/visits.js); hidden when the counter cannot be reached */
+.visits {
+  position: fixed; z-index: 20; pointer-events: none;
+  padding: 6px 12px; border-radius: 999px; font: 500 .76rem/1.2 system-ui, sans-serif;
+  color: rgba(255,255,255,.78); background: rgba(10,14,24,.55); border: 1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-variant-numeric: tabular-nums;
+}
+.visits { left: 16px; top: 16px; }
+@media (max-width: 520px) { .visits { font-size: .7rem; padding: 4px 10px; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="A quiet city street on a snowy night, drawn in coloured ASCII letters: apartment blocks with lit windows, a glass bus shelter, three street lamps along a footpath, a black cat under the nearest lamp, a bare tree and a railing, with snow falling. Click the cat or a lamp."></canvas>
+<div class="visits" id="visits" hidden></div>
+<div class="hud" id="hud-tl"></div>
+<div class="hud" id="hud-tr"></div>
+<div class="hud" id="hud-bl"></div>
+
+<button class="menu-btn" id="menu" type="button" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+  <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+</button>
+
+<form class="panel" id="panel" autocomplete="off" hidden>
+  <h1>ASCII Snowy Night</h1>
+  <div class="field">
+    <span class="field-label" id="snow-label">Snow</span>
+    <div class="seg" role="group" aria-labelledby="snow-label">
+      <button type="button" data-snow="light" aria-pressed="false">Light</button>
+      <button type="button" data-snow="steady" aria-pressed="true">Steady</button>
+      <button type="button" data-snow="blizzard" aria-pressed="false">Blizzard</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="bus-label">Night bus</span>
+    <div class="seg" role="group" aria-labelledby="bus-label">
+      <button type="button" id="bus">Call the bus</button>
+    </div>
+  </div>
+  <div class="row"><label for="cell">Cell size</label><input id="cell" type="range" min="0" max="4" step="1" value="1"><output for="cell" id="cell-v">5 px</output></div>
+  <div class="field">
+    <span class="field-label" id="cap-label">Capture</span>
+    <div class="seg" role="group" aria-labelledby="cap-label">
+      <button type="button" id="shot">Screenshot</button>
+      <button type="button" id="rec" aria-pressed="false">Record</button>
+    </div>
+  </div>
+  <p class="note">Click the cat: it walks off along the path and comes back later. Click a lamp: switch it off or on. Keys: W snow · B call the bus · H cell size · S screenshot · V record · Space pause · R restart.</p>
+</form>
+
+<p class="hint" id="hint">Click the cat or a lamp</p>
+
+<div class="nogl" id="nogl" hidden>This page needs WebGL. Turn on hardware acceleration in your browser, then reload.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// SIM-START: the simulation. Plain JavaScript (no THREE, no DOM), so checks/sim-check.mjs can cut it out and run it.
+// The Python terminal version ports this block line for line; keep the two in step. The view is WORLD_H units
+// tall with y up from the bottom edge; x runs across and the layout scales with the view's width.
+const TAU = Math.PI * 2;
+const SNOW_MODES = ['light', 'steady', 'blizzard'];
+const SNOW = { light: [260, 0.5, 0.15], steady: [600, 1.6, 0.4], blizzard: [1200, 10, 1] };   // flakes, wind (units/s), haze
+const WORLD_H = 60;
+const ROAD_Y0 = 21.8, ROAD_Y1 = 27;      // the far street runs between these heights; the buildings stand behind it
+const MAX_FLAKES = 1200;
+const LAMP_REACH = 3;                    // a click this close to a lamp post (scaled with the lamp) switches it
+const CAT_SPEED = 4, CAT_SIZE = 2.8, CAT_HIT = 4.5, PRINT_EVERY = 0.9, PRINT_LIFE = 40, MAX_PRINTS = 160;
+const BUS_IN = 7, BUS_WAIT = 6, BUS_OUT = 6, BUS_L = 22, BUS_H = 7.2, BUS_Y = 22.6;
+const BUS_GAP = [45, 60], BUS_FIRST = [18, 28];
+const HAZE = [0.1, 0.16, 0.22];
+
+function rng(seed) {
+  let a = seed >>> 0;
+  const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  r.uniform = (lo, hi) => lo + (hi - lo) * r();
+  return r;
+}
+function hash2(x, y) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const hz = (c, k) => [c[0] + (HAZE[0] - c[0]) * k, c[1] + (HAZE[1] - c[1]) * k, c[2] + (HAZE[2] - c[2]) * k];   // fade toward the snow haze
+const depth = (y) => clamp(1 - y / 40, 0.3, 1);   // perspective scale on the ground: 1 at the bottom edge, smaller toward the street
+
+// ---- the street: everything stands at a fraction of the view's width W
+function pathX(y, W) { return W * (0.47 + 0.1 * ss(0, 9, y) - 0.12 * ss(9, ROAD_Y0, y)) + 1.5 * Math.sin(y * 0.3 + 1); }   // footpath: up from the bottom, past the near lamp, on toward the far ones
+function pathW(y) { return 1.6 + 6.5 * (1 - y / ROAD_Y0); }
+function layout(W) {
+  return {
+    W,
+    lamps: [[0.6 * W, 9, 24], [0.54 * W, 16.5, 13], [0.49 * W, 20.6, 7.5]],   // x, base y, height (near to far)
+    shelter: [0.25 * W, 19.2, 13, 9],                                          // centre x, base y, width, height
+    buildings: [[0.1, 0.33, 45, 1], [0.37, 0.52, 40, 0.8], [0.6, 0.7, 37, 0.65], [0.74, 0.97, 43, 0.95]]
+      .map(([a, b, top, k]) => [a * W, b * W, top, k]),                        // left, right, roof height, shade
+    rail: [0.7 * W, 13.5, W + 3, -1],                                         // far end x, y, near end x, y
+    route: [[0.6 * W - 4.2, 9.3], [0.535 * W, 12.6], [0.47 * W, 17.2], [0.4 * W, 21.2]],   // the cat's walk; it sits at the first point
+    stopX: 0.25 * W + 15,                                                      // where the bus's front stops
+  };
+}
+function trunkX(y, pts) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (y <= pts[i + 1][1]) return pts[i][0] + (pts[i + 1][0] - pts[i][0]) * (y - pts[i][1]) / (pts[i + 1][1] - pts[i][1]);
+  }
+  return pts[pts.length - 1][0];
+}
+// The bare tree: a bending trunk and seven long limbs reaching across the sky that branch twice. Segments are [x0, y0, x1, y1, width].
+function growTree(sim) {
+  const r = sim.r, W = sim.Wu, segs = [];
+  function limb(x, y, a, len, w, level) {
+    const x1 = x + Math.cos(a) * len, y1 = y + Math.sin(a) * len;
+    segs.push([x, y, x1, y1, w]);
+    if (level === 0) return;
+    const n = 2 + Math.floor(r() * 2);
+    for (let k = 0; k < n; k++) {
+      const t = 0.5 + 0.5 * r();
+      const da = (r() - 0.5) * 0.7 + (k % 2 ? 0.45 : -0.3);
+      const lf = 0.5 + 0.2 * r();
+      limb(x + (x1 - x) * t, y + (y1 - y) * t, a + da, len * lf, Math.max(0.3, w * 0.6), level - 1);
+    }
+  }
+  const trunk = [[0.02 * W, -4], [0.035 * W, 14], [0.05 * W, 30], [0.06 * W, 44], [0.07 * W, 62]];
+  const tw = [3.6, 3.0, 2.4, 1.8];
+  for (let i = 0; i < 4; i++) segs.push([trunk[i][0], trunk[i][1], trunk[i + 1][0], trunk[i + 1][1], tw[i]]);
+  const limbs = [[34, 0.6, 18, 1.2], [39, 0.3, 28, 1.1], [44, 0.5, 24, 1.0], [49, 0.2, 30, 0.9], [53, 0.6, 18, 0.8], [57, 0.1, 24, 0.7], [40, 2.6, 8, 0.7]];
+  for (const [y, a, len, w] of limbs) {
+    const da = (r() - 0.5) * 0.2;
+    limb(trunkX(y, trunk), y, a + da, len, w, 2);
+  }
+  return segs;
+}
+
+function makeSim(aspect, seed = 1, snow = 'steady') {
+  const Wu = WORLD_H * aspect;
+  const sim = { seed, snow, Wu, Hu: WORLD_H, t: 0, r: rng(seed * 977 + 13), L: layout(Wu), wind: SNOW[snow][1], haze: SNOW[snow][2],
+                windows: [], lamps: [], flakes: [], prints: [], cat: null, bus: null, tree: [], nextFlick: 0 };
+  const r = sim.r;
+  for (const [x0, x1, top] of sim.L.buildings) {
+    const n = Math.floor((x1 - x0 - 2) / 2.6), m = Math.floor((top - ROAD_Y1 - 4) / 3.4);
+    const left = x0 + (x1 - x0 - n * 2.6) / 2 + 0.65;
+    for (let j = 0; j < m; j++) {
+      for (let i = 0; i < n; i++) {
+        const lit = r() < 0.45;
+        const timer = r.uniform(6, 50);
+        sim.windows.push({ x: left + i * 2.6, y: ROAD_Y1 + 3 + j * 3.4, lit, level: lit ? 1 : 0, timer, kind: r() });
+      }
+    }
+  }
+  sim.lamps = sim.L.lamps.map(([x, y, h]) => ({ x, y, h, on: true, level: 1, flick: 0 }));
+  sim.nextFlick = r.uniform(6, 16);
+  for (let i = 0; i < MAX_FLAKES; i++) {
+    const x = r() * Wu, y = r() * WORLD_H, z = r();
+    sim.flakes.push({ x, y, z, ph: r() * TAU });
+  }
+  const [cx, cy] = sim.L.route[0];
+  sim.cat = { state: 'sit', x: cx, y: cy, seg: 0, dir: -1, hx: -1, hy: 0, walk: 0, timer: 0, since: 0, side: 1 };
+  sim.bus = { state: 'gone', x: -1000, p: 0, timer: r.uniform(BUS_FIRST[0], BUS_FIRST[1]) };
+  sim.tree = growTree(sim);
+  return sim;
+}
+
+function setSnow(sim, mode) { if (SNOW_MODES.includes(mode)) sim.snow = mode; }
+function stepFlakes(sim, dt) {
+  const n = SNOW[sim.snow][0], r = sim.r;
+  for (let i = 0; i < n; i++) {
+    const f = sim.flakes[i];
+    f.x += (sim.wind * (0.35 + 0.65 * f.z) + 0.7 * Math.sin(sim.t * (0.6 + 0.8 * f.z) + f.ph)) * dt;
+    f.y -= (1.3 + 5.2 * f.z) * (1 + 0.04 * sim.wind) * dt;
+    if (f.y < -1) { f.y += sim.Hu + 2; f.x = r() * sim.Wu; }
+    if (f.x > sim.Wu + 3) f.x -= sim.Wu + 6;
+    else if (f.x < -3) f.x += sim.Wu + 6;
+  }
+}
+function stepWindows(sim, dt) {
+  const r = sim.r;
+  for (const w of sim.windows) {
+    w.timer -= dt;
+    if (w.timer <= 0) { w.lit = !w.lit; w.timer = r.uniform(8, 60); }
+    w.level += ((w.lit ? 1 : 0) - w.level) * Math.min(1, dt * 2.5);
+  }
+}
+function stepLamps(sim, dt) {
+  sim.nextFlick -= dt;
+  if (sim.nextFlick <= 0) {                   // now and then a lamp flickers on its own
+    const k = Math.floor(sim.r() * 3);
+    if (sim.lamps[k].on) sim.lamps[k].flick = sim.r.uniform(0.8, 2.2);
+    sim.nextFlick = sim.r.uniform(10, 26);
+  }
+  for (let k = 0; k < sim.lamps.length; k++) {
+    const l = sim.lamps[k];
+    l.flick = Math.max(0, l.flick - dt);
+    let target = l.on ? 1 : 0;
+    if (l.flick > 0) target = (l.on ? 1 : 0.5) * (hash2(Math.floor(sim.t * 14), k * 7 + 3) > 0.45 ? 1 : 0.12);
+    l.level += (target - l.level) * Math.min(1, dt * 20);
+  }
+}
+function toggleLamp(sim, k) {
+  const l = sim.lamps[k];
+  l.on = !l.on;
+  l.flick = 0.45;
+  return `lamp ${k + 1} switched ${l.on ? 'on' : 'off'}`;
+}
+function stepCat(sim, dt) {
+  const c = sim.cat, route = sim.L.route;
+  if (c.state === 'sit') return;
+  if (c.state === 'away') {
+    c.timer -= dt;
+    if (c.timer <= 0) { c.state = 'back'; c.seg = route.length - 1; }
+    return;
+  }
+  // Walk along the route: 'out' toward its far end, 'back' toward the lamp. Slower further away (perspective).
+  let move = CAT_SPEED * depth(c.y) * dt;
+  while (move > 0) {
+    const tgt = c.state === 'out' ? route[c.seg + 1] : route[c.seg - 1];
+    const dx = tgt[0] - c.x, dy = tgt[1] - c.y, d = Math.hypot(dx, dy);
+    if (d > 1e-9) { c.hx = dx / d; c.hy = dy / d; c.dir = dx < 0 ? -1 : 1; }
+    if (d <= move) {
+      c.x = tgt[0]; c.y = tgt[1]; move -= d; c.since += d; c.walk += d * 2.4;
+      c.seg += c.state === 'out' ? 1 : -1;
+      if (c.state === 'out' && c.seg === route.length - 1) { c.state = 'away'; c.timer = sim.r.uniform(10, 18); break; }
+      if (c.state === 'back' && c.seg === 0) { c.state = 'sit'; c.dir = -1; break; }
+    } else {
+      c.x += c.hx * move; c.y += c.hy * move; c.since += move; c.walk += move * 2.4; move = 0;
+    }
+  }
+  const s = depth(c.y);
+  if (c.state !== 'away' && c.since >= PRINT_EVERY * s) {   // a paw print, left and right in turn
+    c.since = 0;
+    c.side = -c.side;
+    sim.prints.push({ x: c.x - c.hy * c.side * 0.35 * s, y: c.y + c.hx * c.side * 0.35 * s, age: 0, s });
+    if (sim.prints.length > MAX_PRINTS) sim.prints.shift();
+  }
+}
+function stepPrints(sim, dt) {
+  for (const p of sim.prints) p.age += dt;
+  sim.prints = sim.prints.filter((p) => p.age < PRINT_LIFE);
+}
+function stepBus(sim, dt) {
+  const b = sim.bus, stop = sim.L.stopX;
+  if (b.state === 'gone') { b.timer -= dt; if (b.timer <= 0) { b.state = 'arrive'; b.p = 0; } }
+  else if (b.state === 'arrive') { b.p = Math.min(1, b.p + dt / BUS_IN); if (b.p >= 1) { b.state = 'wait'; b.timer = BUS_WAIT; } }
+  else if (b.state === 'wait') { b.timer -= dt; if (b.timer <= 0) { b.state = 'leave'; b.p = 0; } }
+  else { b.p = Math.min(1, b.p + dt / BUS_OUT); if (b.p >= 1) { b.state = 'gone'; b.timer = sim.r.uniform(BUS_GAP[0], BUS_GAP[1]); } }
+  // The front of the bus eases in from off the left edge, stops at the shelter, then pulls away to the right.
+  if (b.state === 'arrive') b.x = stop - (stop + BUS_L + 10) * (1 - b.p) * (1 - b.p);
+  else if (b.state === 'wait') b.x = stop;
+  else if (b.state === 'leave') b.x = stop + (sim.Wu - stop + BUS_L + 10) * b.p * b.p;
+  else b.x = -1000;
+}
+function callBus(sim) {
+  if (sim.bus.state !== 'gone') return 'the bus is already here';
+  sim.bus.timer = 0;
+  return 'bus called';
+}
+function stepSim(sim, dt) {
+  sim.t += dt;
+  const gust = sim.snow === 'blizzard' ? 1 + 0.35 * Math.sin(sim.t * 0.45) + 0.15 * Math.sin(sim.t * 1.7) : 1;
+  sim.wind += (SNOW[sim.snow][1] * gust - sim.wind) * Math.min(1, dt * 0.8);
+  sim.haze += (SNOW[sim.snow][2] - sim.haze) * Math.min(1, dt * 0.6);
+  stepFlakes(sim, dt);
+  stepWindows(sim, dt);
+  stepLamps(sim, dt);
+  stepCat(sim, dt);
+  stepPrints(sim, dt);
+  stepBus(sim, dt);
+}
+
+// A click at (x, y): the sitting cat walks off, or the lamp under the click switches off or on.
+function poke(sim, x, y) {
+  const c = sim.cat;
+  if (c.state === 'sit' && Math.hypot(x - c.x, y - c.y - 1.5 * depth(c.y) * CAT_SIZE) < CAT_HIT) {
+    c.state = 'out'; c.seg = 0; c.since = 0;
+    return 'the cat walks off';
+  }
+  for (let k = 0; k < sim.lamps.length; k++) {
+    const l = sim.lamps[k], s = l.h / 24;
+    if (Math.abs(x - l.x) < LAMP_REACH * s + 0.8 && y > l.y - 1 && y < l.y + l.h + 2.5 * s) return toggleLamp(sim, k);
+  }
+  return c.state === 'sit' ? 'click the cat or a lamp' : 'click a lamp';
+}
+// Warm light from the lanterns at (x, y), used to light the snowflakes near them.
+function lampLight(sim, x, y) {
+  let sum = 0;
+  for (const l of sim.lamps) {
+    const s = l.h / 24, rr = 7 * s * (1 + 0.3 * sim.haze), dx = x - l.x, dy = y - (l.y + l.h - 0.5 * s);
+    sum += l.level * Math.exp(-(dx * dx + dy * dy) / (rr * rr));
+  }
+  return sum;
+}
+
+const CAT_NAMES = { sit: 'sitting', out: 'walking off', away: 'away', back: 'coming back' };
+const lampsOn = (sim) => sim.lamps.filter((l) => l.on).length;
+const windowsLit = (sim) => sim.windows.filter((w) => w.lit).length;
+function busText(sim) {
+  const b = sim.bus;
+  if (b.state === 'gone') return `next bus in ${Math.ceil(b.timer)} s`;
+  return b.state === 'arrive' ? 'bus arriving' : b.state === 'wait' ? 'bus at the stop' : 'bus leaving';
+}
+function statusText(sim) {
+  return `snowy night · ${sim.snow} snow · lamps ${lampsOn(sim)}/${sim.lamps.length} on · windows ${windowsLit(sim)}/${sim.windows.length} lit · cat ${CAT_NAMES[sim.cat.state]} · ${busText(sim)}`;
+}
+
+// ---- drawing as points: push(x, y, r, g, b, size, layer). Layers, back to front: 0 windows and bus, 1 shelter and
+// lamp posts (static), 2 paw prints, lanterns and cat, 3 railing and tree (static), 4 snowflakes, 5 soft additive glow.
+const FRAME = [0.03, 0.035, 0.045], SNOWC = [0.62, 0.7, 0.82];
+function fill(push, x0, x1, y0, y1, step, col, size, layer) {
+  for (let y = y0 + step / 2; y < y1; y += step) {
+    for (let x = x0 + step / 2; x < x1; x += step) push(x, y, col[0], col[1], col[2], size, layer);
+  }
+}
+function emitShelter(sim, push) {
+  const [cx, base, w, h] = sim.L.shelter, x0 = cx - w / 2, x1 = cx + w / 2, top = base + h;
+  const WOOD = [0.42, 0.26, 0.12];
+  fill(push, x0, x1, base + 0.6, base + 4.2, 0.3, [0.07, 0.08, 0.1], 0.34, 1);   // the dim lower half; the bus shows through the glass above
+  for (let y = base + 0.9; y < top - 0.8; y += 0.3) {             // glass: thin diagonal reflections across the panes
+    for (let x = x0 + 0.5; x < x1 - 0.3; x += 0.3) {
+      if ((x * 0.55 + y) % 2.6 < 0.4) push(x, y, 0.22, 0.3, 0.38, 0.32, 1);
+    }
+  }
+  fill(push, x0 + 2.2, x1 - 3, base + 2.0, base + 2.45, 0.3, WOOD, 0.34, 1);   // bench seat and back
+  fill(push, x0 + 2.2, x1 - 3, base + 3.1, base + 3.5, 0.3, WOOD, 0.34, 1);
+  for (const lx of [x0 + 2.8, x1 - 3.6]) fill(push, lx, lx + 0.3, base, base + 2.0, 0.3, FRAME, 0.32, 1);
+  fill(push, x1 - 2.4, x1 - 0.5, base + 1.3, base + 6.6, 0.3, [0.45, 0.5, 0.52], 0.34, 1);   // advert panel, lit from behind
+  for (const px of [x0, x0 + w * 0.5, x1 - 0.3]) fill(push, px, px + 0.35, base, top, 0.3, FRAME, 0.36, 1);
+  fill(push, x0 - 0.6, x1 + 0.6, top - 0.7, top, 0.3, FRAME, 0.36, 1);        // roof
+  fill(push, cx - 3.5, cx + 3.5, top - 1.1, top - 0.7, 0.3, [1.0, 0.86, 0.58], 0.34, 1);   // the strip light under it
+  for (let x = x0 - 0.6; x < x1 + 0.6; x += 0.3) {                           // snow heaped on the roof
+    const hh = 0.7 + 0.6 * vnoise(x * 0.7, 3.3);
+    for (let y = top; y < top + hh; y += 0.3) push(x, y, SNOWC[0], SNOWC[1], SNOWC[2], 0.34, 1);
+  }
+  const sx = x0 - 1.6;                                                        // bus stop sign
+  fill(push, sx, sx + 0.3, base, top + 2.2, 0.3, FRAME, 0.32, 1);
+  for (let y = top + 1.8; y < top + 3.8; y += 0.25) {
+    for (let x = sx - 0.85; x < sx + 1.15; x += 0.25) {
+      if (Math.hypot(x - sx - 0.15, y - top - 2.8) < 0.95) {
+        const band = Math.abs(y - top - 2.8) < 0.22;
+        push(x, y, band ? 0.85 : 0.15, band ? 0.88 : 0.38, band ? 0.9 : 0.72, 0.28, 1);
+      }
+    }
+  }
+  const bx = x1 + 1.9;                                                        // the bin, with a snow cap
+  fill(push, bx - 0.7, bx + 0.7, base, base + 2.2, 0.3, [0.09, 0.11, 0.13], 0.34, 1);
+  fill(push, bx - 0.8, bx + 0.8, base + 2.2, base + 2.6, 0.3, SNOWC, 0.34, 1);
+}
+function emitPosts(sim, push) {
+  for (const l of sim.lamps) {
+    const s = l.h / 24, top = l.y + l.h - 1.2 * s;
+    for (let y = l.y; y < top; y += 0.3 * s) {
+      const w = y < l.y + 1.4 * s ? 0.9 * s : 0.45 * s;
+      const f = ((y - l.y) / l.h) ** 2;                                     // a dull sheen toward the lantern
+      for (let x = l.x - w / 2; x < l.x + w / 2 + 1e-9; x += 0.3 * s) push(x, y, 0.03 + 0.2 * f, 0.035 + 0.14 * f, 0.04 + 0.08 * f, 0.34 * s, 1);
+    }
+  }
+}
+function emitRail(sim, push) {
+  const [fx, fy, nx, ny] = sim.L.rail, IRON = [0.06, 0.08, 0.1];
+  const at = (t) => [nx + (fx - nx) * t, ny + (fy - ny) * t, 1 - 0.55 * t];
+  for (let k = 0; k <= 9; k++) {
+    const [px, py, s] = at(k / 9), h = 5.2 * s;
+    for (let y = py; y < py + h; y += 0.3) push(px, y, IRON[0], IRON[1], IRON[2], 0.5 * s, 3);
+    push(px, py + h + 0.2 * s, SNOWC[0], SNOWC[1], SNOWC[2], 0.6 * s, 3);
+  }
+  for (let t = 0; t <= 1; t += 0.004) {
+    const [px, py, s] = at(t), h = 5.2 * s;
+    push(px, py + h, IRON[0], IRON[1], IRON[2], 0.4 * s, 3);
+    push(px, py + h * 0.5, IRON[0], IRON[1], IRON[2], 0.32 * s, 3);
+    if (hash2(Math.floor(t * 250), 11) > 0.15) push(px, py + h + 0.3 * s, SNOWC[0], SNOWC[1], SNOWC[2], 0.42 * s, 3);
+    if (hash2(Math.floor(t * 125), 12) > 0.3) push(px, py + h + 0.65 * s, SNOWC[0], SNOWC[1], SNOWC[2], 0.4 * s, 3);   // a drift along the top rail
+  }
+}
+function emitTree(sim, push) {
+  const BARK = [0.015, 0.02, 0.03];
+  for (let i = 0; i < sim.tree.length; i++) {
+    const [x0, y0, x1, y1, w] = sim.tree[i];
+    const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 0.3 - 1e-9)), m = Math.max(1, Math.ceil(w / 0.35 - 1e-9));   // the 1e-9 keeps both ports on the same count
+    const nx = -(y1 - y0) / len, ny = (x1 - x0) / len, flat = Math.abs(x1 - x0) / len > 0.3;
+    for (let a = 0; a <= n; a++) {
+      const t = a / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+      for (let b = 0; b < m; b++) {
+        const o = (m === 1 ? 0 : b / (m - 1) - 0.5) * w;
+        push(x + nx * o, y + ny * o, BARK[0], BARK[1], BARK[2], Math.max(0.32, w / m * 1.2), 3);
+      }
+      if (flat && hash2(i, Math.floor(a / 4)) > 0.45) push(x, y + w / 2 + 0.22, 0.42, 0.48, 0.58, 0.4, 3);   // snow resting on the limb
+    }
+  }
+}
+// The parts that never move, uploaded once per layout.
+function emitStatic(sim, push) {
+  emitShelter(sim, push);
+  emitPosts(sim, push);
+  emitRail(sim, push);
+  emitTree(sim, push);
+}
+
+const WIN = [[1.0, 0.6, 0.22], [1.0, 0.8, 0.42], [0.5, 0.65, 0.95]], WIN_DARK = [0.05, 0.085, 0.12];
+function emitWindows(sim, push) {
+  for (let i = 0; i < sim.windows.length; i++) {
+    const w = sim.windows[i];
+    const kind = w.kind < 0.5 ? 0 : w.kind < 0.85 ? 1 : w.kind < 0.95 ? 2 : 0;
+    let k = w.level;
+    if (kind === 2) k *= 0.6 + 0.4 * vnoise(sim.t * 2.5, i * 1.7);                      // a television
+    else if (w.kind >= 0.95) k *= hash2(Math.floor(sim.t * 10), i) > 0.3 ? 1 : 0.2;     // a failing bulb
+    const c = WIN[kind];
+    const col = hz([WIN_DARK[0] + (c[0] - WIN_DARK[0]) * k, WIN_DARK[1] + (c[1] - WIN_DARK[1]) * k, WIN_DARK[2] + (c[2] - WIN_DARK[2]) * k], 0.15 + sim.haze * 0.4);
+    for (let a = 0; a < 2; a++) {
+      for (let b = 0; b < 3; b++) push(w.x + 0.33 + a * 0.65, w.y + 0.3 + b * 0.6, col[0], col[1], col[2], 0.66, 0);
+    }
+  }
+}
+function emitBus(sim, push) {
+  const b = sim.bus;
+  if (b.state === 'gone') return;
+  const x0 = b.x - BUS_L, k = sim.haze * 0.3;
+  const BODY = hz([0.5, 0.1, 0.07], k), STRIPE = hz([0.75, 0.68, 0.5], k), WINDOW = hz([1.0, 0.84, 0.52], k * 0.5);
+  const GLASSF = hz([0.45, 0.6, 0.7], k), ROOF = hz(SNOWC, k), WHEEL = [0.02, 0.02, 0.025];
+  for (let y = BUS_Y + 0.15; y < BUS_Y + BUS_H; y += 0.4) {
+    for (let x = x0 + 0.2; x < b.x; x += 0.4) {
+      const fx = b.x - x, ry = y - BUS_Y;
+      let col;
+      if (ry < 1.1) {
+        if (Math.abs(x - (x0 + 3.8)) < 1.3 || Math.abs(x - (b.x - 4.6)) < 1.3) col = WHEEL;
+        else if (ry < 0.6) continue;
+        else col = BODY;
+      } else if (ry > BUS_H - 0.45) col = ROOF;
+      else if (fx < 0.5 && ry > 1.0 && ry < 2.0) col = [1.0, 0.95, 0.72];             // headlight
+      else if (x - x0 < 0.5 && ry > 1.0 && ry < 2.0) col = [1.0, 0.12, 0.06];         // tail light
+      else if (fx < 2.0 && ry > 3.4 && ry < 6.2) col = GLASSF;                         // windscreen
+      else if (fx > 1.2 && fx < 5 && ry > 6.2) col = [1.0, 0.7, 0.2];                  // destination sign
+      else if (ry > 3.5 && ry < 6.0) col = (x - x0) % 2.6 < 0.45 || fx < 2.4 ? BODY : WINDOW;
+      else if (ry > 2.5 && ry < 2.95) col = STRIPE;
+      else col = BODY;
+      push(x, y, col[0], col[1], col[2], 0.44, 0);
+    }
+  }
+  push(b.x + 0.5, BUS_Y + 1.5, 0.7, 0.62, 0.42, 7, 5);
+  push(x0 - 0.3, BUS_Y + 1.5, 0.45, 0.04, 0.02, 3.5, 5);
+  push(b.x - BUS_L / 2, BUS_Y + 4.8, 0.12, 0.09, 0.05, 16, 5);
+}
+function emitLanterns(sim, push) {
+  for (const l of sim.lamps) {
+    const s = l.h / 24, hy = l.y + l.h, k = l.level;
+    const glass = [0.12 + 0.88 * k, 0.11 + 0.71 * k, 0.1 + 0.38 * k];
+    for (let y = hy - 1.6 * s; y < hy + 1.2 * s; y += 0.25 * s) {
+      for (let x = l.x - 1.0 * s; x < l.x + 1.0 * s + 1e-9; x += 0.25 * s) {
+        const edge = Math.abs(x - l.x) > 0.78 * s || y < hy - 1.35 * s;
+        if (edge) push(x, y, 0.06, 0.07, 0.08, 0.28 * s, 2);
+        else push(x, y, glass[0], glass[1], glass[2], 0.28 * s, 2);
+      }
+    }
+    for (let y = hy + 1.2 * s; y < hy + 1.9 * s; y += 0.25 * s) {          // the cap
+      const w = 1.3 * s * (1 - (y - hy - 1.2 * s) / (0.9 * s));
+      for (let x = l.x - w; x < l.x + w; x += 0.25 * s) push(x, y, 0.05, 0.06, 0.07, 0.28 * s, 2);
+    }
+    for (let x = l.x - 0.8 * s; x < l.x + 0.8 * s; x += 0.25 * s) push(x, hy + 1.95 * s, SNOWC[0], SNOWC[1], SNOWC[2], 0.3 * s, 2);
+    if (k > 0.02) {
+      push(l.x, hy, 0.85 * k, 0.55 * k, 0.22 * k, (11 + 6 * sim.haze) * s * 1.5, 5);
+      push(l.x, hy, 0.9 * k, 0.72 * k, 0.42 * k, 4 * s, 5);
+    }
+  }
+}
+function emitCat(sim, push) {
+  const c = sim.cat;
+  if (c.state === 'away') return;
+  const s = depth(c.y) * CAT_SIZE, st = 0.22 * s, lamp = sim.lamps[0].level;
+  const FUR = [0.025, 0.03, 0.04], RIM = [0.03 + 0.32 * lamp, 0.03 + 0.18 * lamp, 0.04 + 0.08 * lamp];
+  const dot = (x, y, col) => push(x, y, col[0], col[1], col[2], 0.3 * s, 2);
+  if (c.state === 'sit') {                                   // sitting with its back to us, facing the lamp
+    const flick = 0.5 * Math.max(0, Math.sin(sim.t * 0.9 + 1.7)) ** 8 + 0.1 * Math.sin(sim.t * 2.3);
+    for (let gy = 0; gy < 3.0 * s; gy += st) {
+      for (let gx = -1.0 * s; gx < 1.0 * s; gx += st) {
+        const bx = gx / (0.75 * s), by = (gy - 0.9 * s) / (0.95 * s);
+        const hx = (gx - 0.05 * s) / (0.5 * s), hy = (gy - 2.05 * s) / (0.5 * s);
+        const ear = gy > 2.3 * s && gy < 2.9 * s &&
+          (Math.abs(gx - 0.32 * s) < (2.9 * s - gy) * 0.55 || Math.abs(gx + 0.25 * s) < (2.9 * s - gy) * 0.55);
+        if (bx * bx + by * by < 1) dot(c.x + gx, c.y + gy, bx > 0.6 ? RIM : FUR);
+        else if (hx * hx + hy * hy < 1 || ear) dot(c.x + gx, c.y + gy, hx > 0.55 ? RIM : FUR);
+      }
+    }
+    for (let u = 0; u <= 1; u += 0.05) dot(c.x + (0.6 + 1.0 * u) * s, c.y + (0.15 + 0.9 * u * u * (1 + flick)) * s, FUR);
+    return;
+  }
+  const d = c.dir;                                           // walking, seen from the side
+  for (let gy = 0.6 * s; gy < 2.3 * s; gy += st) {
+    for (let gx = -1.3 * s; gx < 1.7 * s; gx += st) {
+      const bx = gx / (1.1 * s), by = (gy - 1.05 * s) / (0.45 * s);
+      const hx = (gx - 1.15 * s) / (0.42 * s), hy = (gy - 1.55 * s) / (0.42 * s);
+      const ear = gy > 1.8 * s && gy < 2.25 * s &&
+        (Math.abs(gx - 1.0 * s) < (2.25 * s - gy) * 0.5 || Math.abs(gx - 1.35 * s) < (2.25 * s - gy) * 0.5);
+      if (bx * bx + by * by < 1 || hx * hx + hy * hy < 1 || ear) dot(c.x + d * gx, c.y + gy, FUR);
+    }
+  }
+  for (const [ox, ph] of [[0.75, 0], [0.45, Math.PI], [-0.55, Math.PI], [-0.85, 0]]) {
+    const sw = 0.25 * Math.sin(c.walk + ph);
+    for (let gy = 0; gy < 0.75 * s; gy += st) dot(c.x + d * (ox + sw * (1 - gy / (0.75 * s))) * s, c.y + gy, FUR);
+  }
+  for (let u = 0; u <= 1; u += 0.06) dot(c.x - d * (1.0 + 0.5 * u) * s, c.y + (1.2 + 1.1 * u) * s, FUR);
+}
+function emitPrints(sim, push) {
+  for (const p of sim.prints) {
+    const k = Math.min(1, (1 - p.age / PRINT_LIFE) * 1.5);   // fresh prints are dark hollows, old ones fill in
+    push(p.x, p.y, 0.38 + (0.04 - 0.38) * k, 0.48 + (0.06 - 0.48) * k, 0.62 + (0.12 - 0.62) * k, 0.62 * p.s, 2);
+  }
+}
+function emitFlakes(sim, push) {
+  const n = SNOW[sim.snow][0];
+  for (let i = 0; i < n; i++) {
+    const f = sim.flakes[i], k = 0.25 + 0.75 * f.z, lt = lampLight(sim, f.x, f.y), size = 0.2 + 0.55 * f.z;
+    const r = Math.min(1.2, 0.72 * k + 0.9 * lt), g = Math.min(1.2, 0.8 * k + 0.62 * lt), b = Math.min(1.2, 0.92 * k + 0.3 * lt);
+    push(f.x, f.y, r, g, b, size, 4);
+    if (sim.wind > 4 && f.z > 0.6) push(f.x - 0.05 * sim.wind * f.z, f.y + 0.25, r * 0.6, g * 0.6, b * 0.6, size * 0.8, 4);   // blizzard streak
+  }
+}
+// The parts that move or change, every frame.
+function emitDynamic(sim, push) {
+  emitWindows(sim, push);
+  emitBus(sim, push);
+  emitPrints(sim, push);
+  emitLanterns(sim, push);
+  emitCat(sim, push);
+  emitFlakes(sim, push);
+  const [cx, base, w, h] = sim.L.shelter;
+  for (let y = base + 0.9; y < base + h - 0.8; y += 0.6) {          // the glass panes catch a little light
+    for (let x = cx - w / 2 + 0.6; x < cx + w / 2 - 0.4; x += 0.6) push(x, y, 0.05, 0.075, 0.1, 1.3, 5);
+  }
+  push(cx, base + h - 1.4, 0.42, 0.3, 0.16, 11, 5);
+}
+// SIM-END
+
+// ---------- config ----------
+const params = new URLSearchParams(location.search);
+const RAMP = ' .,:-~=+*vxo%#&W@';
+const CELL_SIZES = [4, 5, 6, 8, 10];
+const SEED = 1;
+const LAYER_MAX = [3000, 4000, 2500, 14000, 2600, 500];
+// Colour management off before the first THREE.Color is built, so colours reach the shaders unchanged.
+THREE.ColorManagement.enabled = false;
+const BG = new THREE.Color(0x04060e);
+
+const state = {
+  snow: SNOW_MODES.includes(params.get('snow')) ? params.get('snow') : 'steady',
+  paused: false, cellIdx: 1, recording: false,
+};
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+if (reduceMotion.matches) state.paused = true;
+
+// ---------- renderer + ASCII pass ----------
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false });
+} catch (err) {
+  document.getElementById('nogl').hidden = false;
+  throw err;
+}
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+
+let rt = null, grid = { cols: 1, rows: 1, cw: 8, ch: 14 }, aspect = 1;
+const asciiUniforms = {
+  uScene: { value: null }, uAtlas: { value: null }, uGrid: { value: new THREE.Vector2() },
+  uCell: { value: new THREE.Vector2() }, uCount: { value: RAMP.length }, uBg: { value: BG },
+};
+const asciiMat = new THREE.ShaderMaterial({
+  uniforms: asciiUniforms,
+  vertexShader: `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D uScene, uAtlas; uniform vec2 uGrid, uCell; uniform float uCount; uniform vec3 uBg;
+    void main(){
+      vec2 cell = floor(gl_FragCoord.xy / uCell);
+      vec3 c = texture2D(uScene, (cell + 0.5) / uGrid).rgb;
+      float lum = max(max(c.r, c.g), c.b);
+      float idx = floor(clamp(pow(lum, 0.75) * 1.1, 0.0, 0.999) * uCount);
+      vec2 local = fract(gl_FragCoord.xy / uCell);
+      float g = texture2D(uAtlas, vec2((idx + local.x) / uCount, local.y)).a;
+      vec3 col = c / max(lum, 1e-3) * (0.45 + 0.75 * lum);
+      gl_FragColor = vec4(mix(uBg, col, g), 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const asciiScene = new THREE.Scene();
+asciiScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), asciiMat));
+const screenCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+function buildAtlas(cw, ch) {
+  const cv = document.createElement('canvas');
+  cv.width = cw * RAMP.length; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(ch * 0.82)}px Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+  [...RAMP].forEach((s, i) => ctx.fillText(s, i * cw + cw / 2, ch / 2 + 1));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+// ---------- street scene: sky, buildings, street and snow (one shader), then six point layers ----------
+// The shader uses a GLSL port of the SIM block's hash2, vnoise, pathX and pathW (unsigned 32-bit maths, as in
+// WebGL 2), the same maths as the terminal version's static cells.
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.OrthographicCamera(0, 1, WORLD_H, 0, -1, 1);
+const F = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));   // a JS number as a GLSL float literal
+
+const streetUniforms = {
+  uSize: { value: new THREE.Vector2(1, WORLD_H) }, uHaze: { value: 0 }, uBus: { value: new THREE.Vector3() },
+  uLamps: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
+  uShelter: { value: new THREE.Vector4() },
+  uBld: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
+};
+const streetMat = new THREE.ShaderMaterial({
+  uniforms: streetUniforms, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    precision highp float; precision highp int;
+    uniform vec2 uSize; uniform float uHaze; uniform vec3 uBus; uniform vec4 uLamps[3]; uniform vec4 uShelter; uniform vec4 uBld[4];
+    varying vec2 vUv;
+    const float ROAD_Y0 = ${F(ROAD_Y0)}, ROAD_Y1 = ${F(ROAD_Y1)};
+    float hash2(int x, int y){ uint h = uint(x) * 374761393u + uint(y) * 668265263u; h = (h ^ (h >> 13u)) * 1274126177u;
+      return float(h ^ (h >> 16u)) / 4294967296.0; }
+    float vnoise(float x, float y){ float xi = floor(x), yi = floor(y), xf = x - xi, yf = y - yi;
+      float u = xf * xf * (3.0 - 2.0 * xf), v = yf * yf * (3.0 - 2.0 * yf); int X = int(xi), Y = int(yi);
+      float a = hash2(X, Y), b = hash2(X + 1, Y), c = hash2(X, Y + 1), d = hash2(X + 1, Y + 1);
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+    float ss(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+    float depthK(float y){ return clamp(1.0 - y / 40.0, 0.3, 1.0); }
+    float pathX(float y){ return uSize.x * (0.5 - 0.07 * ss(0.0, ROAD_Y0, y)) + 2.2 * sin(y * 0.27 + 1.0); }
+    float pathW(float y){ return 1.6 + 6.5 * (1.0 - y / ROAD_Y0); }
+    float drift(float u, float v){ return 0.6 * vnoise(u * 0.5, v * 0.5) + 0.3 * vnoise(u * 1.1 + 5.0, v * 1.1) + 0.1 * vnoise(u * 2.7, v * 2.7 + 9.0); }
+    void main(){
+      vec2 p = vUv * uSize; float x = p.x, y = p.y;
+      vec3 col, alb = vec3(0.0); float hz; bool ground = false;
+      if (y >= ROAD_Y1) {                                                   // sky, apartment blocks, trees along the street
+        float t = (y - ROAD_Y1) / (uSize.y - ROAD_Y1);
+        col = mix(vec3(0.05, 0.12, 0.15), vec3(0.02, 0.06, 0.09), pow(t, 0.7)) + 0.02 * (vnoise(x * 0.05 + 3.0, y * 0.11) - 0.5);
+        hz = 0.6 + 0.4 * (1.0 - t);
+        for (int i = 0; i < 4; i++) {
+          vec4 b = uBld[i];
+          if (x >= b.x && x < b.y && y < b.z) {
+            vec3 c = vec3(0.025, 0.05, 0.08) * b.w;
+            if (fract((y - ROAD_Y1) / 3.4) < 0.08) c *= 1.3;                // floor slabs
+            if (x < b.x + 1.4) c *= 0.7;                                      // side wall
+            if (y > b.z - 0.7) c = vec3(0.15, 0.19, 0.25) * (0.85 + 0.15 * b.w);   // snow on the roof
+            col = c; hz = 0.8;
+          }
+        }
+        float tl = ROAD_Y1 + 1.0 + 2.6 * vnoise(x * 0.42, 1.3) + 0.8 * vnoise(x * 1.7, 4.0);
+        if (y < tl) { col = y > tl - 0.45 ? vec3(0.12, 0.16, 0.21) : vec3(0.02, 0.04, 0.055); hz = 0.8; }
+      } else if (y >= ROAD_Y0) {                                            // the far street, with tyre tracks
+        float n = vnoise(x * 0.5, y * 2.0);
+        alb = vec3(0.08, 0.11, 0.16) * (0.9 + 0.2 * n);
+        if (abs(y - 23.4) < 0.25 || abs(y - 25.0) < 0.25) alb *= 0.7;
+        if (y < ROAD_Y0 + 0.7) alb = vec3(0.14, 0.18, 0.24) * (0.9 + 0.2 * n);
+        if (y > ROAD_Y1 - 0.5) alb = vec3(0.12, 0.15, 0.2);
+        col = alb; hz = 0.7; ground = true;
+      } else {                                                              // deep snow drifts and the footpath
+        float s = depthK(y), u = x / (8.0 * s), v = y / (2.6 * s), e = 0.2;
+        float hx = drift(u + e, v) - drift(u - e, v), hy = drift(u, v + e) - drift(u, v - e);
+        float light = ss(0.3, 0.7, 0.5 + 4.0 * (-0.5 * hx + 0.9 * hy) + 0.8 * (drift(u, v) - 0.5));   // lit tops, shadowed sides
+        float dp = abs(x - pathX(y)), pw = pathW(y) * 0.5;
+        alb = mix(vec3(0.015, 0.03, 0.07), vec3(0.12, 0.15, 0.2), light) * (1.0 - 0.2 * y / ROAD_Y0);
+        if (dp < pw + 1.2 && dp >= pw) alb += vec3(0.05, 0.06, 0.07) * (1.0 - (dp - pw) / 1.2);   // the banks either side
+        if (dp < pw) {
+          alb = mix(alb, vec3(0.2, 0.24, 0.3), 0.8);                      // packed snow on the path
+          float D = -40.0 * log(1.0 - y / 40.0);
+          int k0 = int(floor(D / 1.3 + 0.5));
+          for (int j = -1; j <= 1; j++) {                                   // old footprints along the path
+            int k = k0 + j;
+            if (k < 0) continue;
+            float yk = 40.0 * (1.0 - exp(-1.3 * float(k) / 40.0)), sk = depthK(yk);
+            float xk = pathX(yk) + (k % 2 == 1 ? 0.8 : -0.8) * sk;
+            vec2 q = vec2((x - xk) / (0.42 * sk), (y - yk) / (0.3 * sk));
+            if (dot(q, q) < 1.0 && hash2(k, 7) < 0.85) alb *= 0.45;
+          }
+        }
+        if (hash2(int(floor(x * 3.0)), int(floor(y * 3.0))) > 0.996) alb = vec3(0.4, 0.47, 0.6);   // glints
+        col = alb; hz = 0.15 + 0.35 * y / ROAD_Y0; ground = true;
+      }
+      if (ground) {                                                         // warm pools under the lamps and the shelter, bus headlights
+        vec3 WARM = vec3(1.0, 0.72, 0.42), WARMK = vec3(1.2, 0.6, -0.05), add = vec3(0.0);
+        for (int i = 0; i < 3; i++) {
+          vec4 l = uLamps[i]; float s = l.z / 24.0;
+          vec2 d = vec2((x - l.x) / (11.0 * s), (y - l.y - 1.0 * s) / (5.5 * s));
+          add += l.w * s * exp(-dot(d, d) * 1.2) * (alb * WARMK * 1.5 + WARM * 0.5);   // farther lamps, smaller and dimmer pools
+        }
+        vec2 sd = vec2((x - uShelter.x) / (uShelter.z * 0.5), (y - uShelter.y + 0.3) / 2.2);
+        add += 0.35 * exp(-dot(sd, sd)) * (alb * WARMK * 1.5 + WARM * 0.5);
+        if (uBus.y > 0.5) {
+          float d = x - uBus.x;
+          if (d > 0.0 && d < 26.0) { float c = 1.0 - d / 26.0; float q = (y - 23.6) / (1.2 + 0.08 * d); add += 0.75 * c * c * exp(-q * q) * vec3(1.0, 0.9, 0.65); }
+        }
+        col += add;
+      }
+      gl_FragColor = vec4(mix(col, vec3(${HAZE.map(F).join(', ')}), uHaze * hz * 0.55), 1.0);
+    }`,
+});
+const streetMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), streetMat);
+streetMesh.frustumCulled = false;
+streetMesh.renderOrder = 0;
+scene.add(streetMesh);
+
+const pointUniforms = { uPx: { value: 1 } };
+// kind: 'square' (solid), 'round' (solid disc, snowflakes) or 'glow' (soft additive)
+function makeLayer(max, kind) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  geo.setAttribute('size', new THREE.BufferAttribute(new Float32Array(max), 1));
+  geo.setDrawRange(0, 0);
+  const frag = {
+    square: `varying vec3 vCol; void main(){ gl_FragColor = vec4(vCol, 1.0); }`,
+    round: `varying vec3 vCol; void main(){ if (length(gl_PointCoord - 0.5) > 0.5) discard; gl_FragColor = vec4(vCol, 1.0); }`,
+    glow: `varying vec3 vCol; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vCol * pow(1.0 - r, 2.0), 1.0); }`,
+  }[kind];
+  const mat = new THREE.ShaderMaterial({
+    uniforms: pointUniforms, depthTest: false, depthWrite: false,
+    transparent: kind === 'glow', blending: kind === 'glow' ? THREE.AdditiveBlending : THREE.NormalBlending,
+    vertexShader: `
+      attribute vec3 color; attribute float size; uniform float uPx; varying vec3 vCol;
+      void main(){ vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.0, size * uPx); }`,
+    fragmentShader: frag,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.userData.n = 0;
+  return pts;
+}
+const KINDS = ['square', 'square', 'square', 'square', 'round', 'glow'];
+const layers = LAYER_MAX.map((max, i) => makeLayer(max, KINDS[i]));
+layers.forEach((L, i) => { L.renderOrder = i + 1; });
+scene.add(...layers);
+const STATIC_LAYERS = [1, 3];
+
+function pushPoint(x, y, r, g, b, size, layer) {
+  const L = layers[layer], geo = L.geometry, n = L.userData.n;
+  if (n >= geo.attributes.size.count) return;
+  geo.attributes.position.array.set([x, y, 0], n * 3);
+  geo.attributes.color.array.set([r, g, b], n * 3);
+  geo.attributes.size.array[n] = size;
+  L.userData.n = n + 1;
+}
+function commit(ids) {
+  for (const i of ids) {
+    const geo = layers[i].geometry;
+    geo.setDrawRange(0, layers[i].userData.n);
+    for (const k of ['position', 'color', 'size']) geo.attributes[k].needsUpdate = true;
+  }
+}
+function uploadStatic() {
+  for (const i of STATIC_LAYERS) layers[i].userData.n = 0;
+  emitStatic(sim, pushPoint);
+  commit(STATIC_LAYERS);
+}
+const DYNAMIC_LAYERS = [0, 2, 4, 5];
+function uploadDynamic() {
+  for (const i of DYNAMIC_LAYERS) layers[i].userData.n = 0;
+  emitDynamic(sim, pushPoint);
+  commit(DYNAMIC_LAYERS);
+}
+
+// ---------- simulation state ----------
+let sim = null;
+let lastClick = '';
+
+function syncView() {
+  streetUniforms.uSize.value.set(sim.Wu, sim.Hu);
+  streetUniforms.uHaze.value = sim.haze;
+  sim.lamps.forEach((l, i) => streetUniforms.uLamps.value[i].set(l.x, l.y, l.h, l.level));
+  sim.L.buildings.forEach((b, i) => streetUniforms.uBld.value[i].set(b[0], b[1], b[2], b[3]));
+  const [cx, base, w, h] = sim.L.shelter;
+  streetUniforms.uShelter.value.set(cx, base, w, h);
+  streetUniforms.uBus.value.set(sim.bus.x, sim.bus.state === 'gone' ? 0 : 1, 0);
+  streetMesh.scale.set(sim.Wu, sim.Hu, 1);
+  streetMesh.position.set(sim.Wu / 2, sim.Hu / 2, 0);
+  camera.left = 0; camera.right = sim.Wu; camera.top = sim.Hu; camera.bottom = 0;
+  camera.updateProjectionMatrix();
+}
+// The layout follows the view's width, so a new size starts the night again.
+function restart() {
+  sim = makeSim(aspect, SEED, state.snow);
+  lastClick = '';
+  uploadStatic();
+}
+function changeSnow(mode) {
+  if (!SNOW_MODES.includes(mode)) return;
+  state.snow = mode;
+  setSnow(sim, mode);
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight, dpr = renderer.getPixelRatio();
+  renderer.setSize(w, h, false);
+  const size = CELL_SIZES[state.cellIdx];
+  const cw = Math.round(size * dpr), ch = Math.round(size * 1.75 * dpr);
+  const cols = Math.ceil((w * dpr) / cw), rows = Math.ceil((h * dpr) / ch);
+  grid = { cols, rows, cw, ch };
+  // 2 texels per cell across and 3.5 down, so a texel is square on screen and round points stay round.
+  const rw = cols * 2, rh = Math.round(rows * 3.5);
+  if (rt) rt.dispose();
+  rt = new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  asciiUniforms.uScene.value = rt.texture;
+  if (asciiUniforms.uAtlas.value) asciiUniforms.uAtlas.value.dispose();
+  asciiUniforms.uAtlas.value = buildAtlas(cw, ch);
+  asciiUniforms.uGrid.value.set(cols, rows);
+  asciiUniforms.uCell.value.set(cw, ch);
+  pointUniforms.uPx.value = rh / WORLD_H;
+  const newAspect = (cols * cw) / (rows * ch);
+  const changed = Math.abs(newAspect - aspect) > 1e-6;
+  aspect = newAspect;
+  if (sim && changed) restart();
+}
+
+// ---------- screenshot + recording ----------
+let wantShot = false, recorder = null, chunks = [];
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function toggleRecord() {
+  if (recorder) { recorder.stop(); return; }
+  if (typeof MediaRecorder === 'undefined') return;
+  const stream = canvas.captureStream(30);
+  const type = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+  if (!type) return;
+  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+  chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    download(new Blob(chunks, { type }), `snowy-night.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+    recorder = null; state.recording = false;
+    syncPanel();
+  };
+  recorder.start(); state.recording = true;
+}
+
+// ---------- input ----------
+const hint = document.getElementById('hint');
+const hideHint = () => hint.classList.add('gone');
+function clickAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (clientX - rect.left) / rect.width * sim.Wu;
+  const y = (1 - (clientY - rect.top) / rect.height) * sim.Hu;
+  lastClick = poke(sim, x, y);
+}
+function busNow() { lastClick = callBus(sim); }
+canvas.addEventListener('pointerdown', (e) => { hideHint(); canvas.focus(); clickAt(e.clientX, e.clientY); });
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  // A focused panel button or slider keeps Space, Enter and the arrows for itself.
+  const inControl = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement;
+  if (inControl && (k === ' ' || k === 'enter' || k.startsWith('arrow'))) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  hideHint();
+  if (k === ' ') { state.paused = !state.paused; e.preventDefault(); }
+  else if (k === 'r') restart();
+  else if (k === 'w') changeSnow(SNOW_MODES[(SNOW_MODES.indexOf(state.snow) + 1) % SNOW_MODES.length]);
+  else if (k === 'b') busNow();
+  else if (k === 'h') { state.cellIdx = (state.cellIdx + 1) % CELL_SIZES.length; resize(); }
+  else if (k === 's') wantShot = true;
+  else if (k === 'v') toggleRecord();
+  else return;
+  syncPanel();
+});
+window.addEventListener('resize', resize);
+
+/* ---------- panel ---------- */
+const menu = document.getElementById('menu');
+const panel = document.getElementById('panel');
+const cellInput = document.getElementById('cell'), cellOut = document.getElementById('cell-v');
+const recBtn = document.getElementById('rec');
+panel.addEventListener('submit', (e) => e.preventDefault());
+menu.addEventListener('click', () => {
+  const open = panel.hidden;
+  panel.hidden = !open;
+  menu.setAttribute('aria-expanded', String(open));
+});
+for (const b of panel.querySelectorAll('[data-snow]')) {
+  b.addEventListener('click', () => { changeSnow(b.dataset.snow); syncPanel(); });
+}
+document.getElementById('bus').addEventListener('click', busNow);
+cellInput.max = String(CELL_SIZES.length - 1);
+cellInput.addEventListener('input', () => { state.cellIdx = Number(cellInput.value); resize(); syncPanel(); });
+document.getElementById('shot').addEventListener('click', () => { wantShot = true; });
+recBtn.addEventListener('click', () => { toggleRecord(); syncPanel(); });
+
+// Keys and buttons change the same state; this copies it back into the panel.
+function syncPanel() {
+  for (const b of panel.querySelectorAll('[data-snow]')) b.setAttribute('aria-pressed', String(b.dataset.snow === state.snow));
+  cellInput.value = String(state.cellIdx);
+  cellOut.textContent = `${CELL_SIZES[state.cellIdx]} px`;
+  recBtn.setAttribute('aria-pressed', String(state.recording));
+}
+
+// ---------- overlays ----------
+const hudBL = document.getElementById('hud-bl'), hudTR = document.getElementById('hud-tr'),
+      hudTL = document.getElementById('hud-tl'), visitsEl = document.getElementById('visits');
+function statusLine() {
+  const second = `index.html · ${CELL_SIZES[state.cellIdx]}px cells · grid ${grid.cols}×${grid.rows}${state.paused ? ' · paused' : ''}${lastClick ? ` · last click: ${lastClick}` : ''}`;
+  return `${statusText(sim)}\n${second}`;
+}
+function updateOverlays() {
+  hudBL.textContent = statusLine();
+  hudTR.textContent = `◆ t ${sim.t.toFixed(2).padStart(5, '0')}s`;
+  hudTL.textContent = state.recording ? '● REC (V to stop)' : '';
+  // The visit counter shares the top-left with the REC line, so it steps aside while a recording runs.
+  visitsEl.hidden = state.recording || !visitsEl.textContent;
+}
+
+// ---------- loop ----------
+function draw() {
+  syncView();
+  uploadDynamic();
+  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(asciiScene, screenCam);
+  if (wantShot) { wantShot = false; canvas.toBlob((b) => b && download(b, 'snowy-night.png')); }
+  updateOverlays();
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!state.paused) stepSim(sim, dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+resize();
+restart();
+syncPanel();
+requestAnimationFrame(frame);
+// Test hook. drawAt(t) restarts the night, runs it to t seconds in 1/30 s steps, pauses and draws that frame
+// (background tabs throttle requestAnimationFrame).
+window.__snow = { state, sim: () => sim, setSnow: changeSnow, poke: (x, y) => poke(sim, x, y), callBus: () => callBus(sim), grid: () => grid,
+  drawAt: (t) => { restart(); while (sim.t + 1e-9 < t) stepSim(sim, Math.min(1 / 30, t - sim.t)); state.paused = true; draw(); return hudBL.textContent; } };
+
+// visit counter: one visit per browser per day, counted by functions/api/visits.js on Cloudflare.
+// If the counter cannot be reached (for example on a local server) it stays hidden.
+(async function showVisits() {
+  const el = document.getElementById('visits');
+  const key = 'snowynight-visit-day';
+  const today = new Date().toISOString().slice(0, 10);
+  let counted = false;
+  try { counted = localStorage.getItem(key) === today; } catch (e) { /* storage blocked: count once per load */ }
+  try {
+    const res = await fetch('/api/visits', { method: counted ? 'GET' : 'POST', headers: { accept: 'application/json' } });
+    if (!res.ok) return;
+    const { count } = await res.json();
+    if (!Number.isFinite(count)) return;
+    try { localStorage.setItem(key, today); } catch (e) { /* fine */ }
+    el.textContent = `${new Intl.NumberFormat('en-US').format(count)} ${count === 1 ? 'visit' : 'visits'}`;
+    el.hidden = state.recording;   // updateOverlays owns this from here on, once per frame
+  } catch (e) { /* no counter: nothing to show */ }
+})();
+</script>
+</body>
+</html>
